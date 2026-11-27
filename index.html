@@ -81,13 +81,65 @@ function lang(){return $("language").value.startsWith("te")?"te":"en"}
 function add(text,who){const d=document.createElement("div");d.className="msg "+who;d.textContent=text;$("chat").appendChild(d);$("chat").scrollTop=$("chat").scrollHeight}
 function speak(text){lastAnswer=text;if(!("speechSynthesis" in window))return;window.speechSynthesis.cancel();const u=new SpeechSynthesisUtterance(text);u.lang=$("language").value;u.rate=.92;window.speechSynthesis.speak(u)}
 function reply(key){const text=answers[key][lang()];add(text,"bot");speak(text)}
-function handle(raw){const q=raw.trim();if(!q)return;add(q,"user");const s=q.toLowerCase();let key="fallback";
-if(/income|certificate|సర్టిఫికెట్|ఆదాయ/.test(s)){if(/document|పత్ర|ఏమేమి|కావాలి/.test(s)&&!/apply|ఎలా|విధానం/.test(s))key="docs";else key="intro"}
-else if(/document|పత్ర|ఆధార్|proof/.test(s))key="docs";
-else if(/where|ఎక్కడ|apply|అప్లై|విధానం|steps|స్టెప్/.test(s))key="steps";
-else if(/fee|cost|ఖర్చు|ఫీజు|రూపాయ/.test(s))key="cost";
-else if(/how long|days|ఎన్ని రోజులు|సమయం/.test(s))key="time";
-reply(key)}
+
+let aiBusy = false;
+
+async function handle(raw) {
+  const q = raw.trim();
+  if (!q || aiBusy) return;
+
+  add(q, "user");
+  aiBusy = true;
+  setStatus("Thinking...");
+
+  const languageInstruction = lang() === "te"
+    ? "Answer in simple Telugu."
+    : "Answer in simple English.";
+
+  try {
+    const response = await fetch(
+      "https://civicsaathi-ai.suryasadvik93.workers.dev",
+      {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json"
+        },
+        body: JSON.stringify({
+          message: languageInstruction + "\n\nUser question: " + q
+        })
+      }
+    );
+
+    const data = await response.json();
+
+    if (!response.ok) {
+      throw new Error(data.error || "AI service error");
+    }
+
+    if (!data.answer) {
+      throw new Error("No answer received");
+    }
+
+    add(data.answer, "bot");
+    speak(data.answer);
+    setStatus("Ready to help");
+
+  } catch (error) {
+    console.error(error);
+
+    const msg = lang() === "te"
+      ? "క్షమించండి. AI సేవకు కనెక్ట్ కాలేకపోతున్నాను. మళ్లీ ప్రయత్నించండి."
+      : "Sorry, I couldn't connect to AI. Please try again.";
+
+    add(msg, "bot");
+    speak(msg);
+    setStatus("Connection problem");
+
+  } finally {
+    aiBusy = false;
+  }
+}
+
 $("form").addEventListener("submit",e=>{e.preventDefault();handle($("typed").value);$("typed").value=""});
 document.querySelectorAll("[data-say]").forEach(b=>b.addEventListener("click",()=>handle(b.dataset.say)));
 $("repeat").onclick=()=>{if(lastAnswer)speak(lastAnswer);else reply("welcome")};
