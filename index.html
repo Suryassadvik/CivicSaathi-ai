@@ -1,0 +1,104 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#1457a6">
+<title>CivicSaathi Voice</title>
+<style>
+:root{--blue:#1457a6;--navy:#10345f;--pale:#eef5ff;--ink:#172b45;--muted:#60738b;--white:#fff}
+*{box-sizing:border-box}body{margin:0;background:#f4f7fb;color:var(--ink);font-family:system-ui,-apple-system,"Noto Sans Telugu",sans-serif}
+header{background:linear-gradient(135deg,#1457a6,#2477cf);color:white;padding:22px 18px 26px}
+.wrap{max-width:760px;margin:auto}h1{font-size:25px;margin:0 0 5px}header p{margin:0;opacity:.92;font-size:14px}
+main{max-width:760px;margin:-12px auto 30px;padding:0 14px}
+.panel{background:white;border-radius:18px;padding:18px;margin-bottom:14px;box-shadow:0 5px 20px #15395c0d}
+.toprow{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
+select,button,input{font:inherit}select{padding:10px 12px;border:1px solid #d5dfeb;border-radius:11px;background:white;color:var(--ink)}
+.status{font-size:12px;color:var(--muted)}.micarea{text-align:center;padding:18px 8px 10px}
+.mic{width:92px;height:92px;border:0;border-radius:50%;background:var(--blue);color:white;font-size:34px;box-shadow:0 8px 20px #1457a633;cursor:pointer}
+.mic.listening{background:#d64a4a;animation:pulse 1.2s infinite}
+@keyframes pulse{50%{box-shadow:0 0 0 13px #d64a4a22}}
+.miclabel{font-weight:650;margin:12px 0 4px}.hint{font-size:13px;color:var(--muted)}
+.actions{display:flex;gap:8px;justify-content:center;flex-wrap:wrap;margin-top:12px}
+button.secondary{background:#edf3fb;color:var(--navy);border:1px solid #d8e4f3;padding:10px 13px;border-radius:11px;cursor:pointer}
+.chat{display:flex;flex-direction:column;gap:10px;max-height:390px;overflow:auto}
+.msg{max-width:92%;padding:12px 14px;border-radius:14px;line-height:1.5;white-space:pre-wrap;font-size:14px}
+.bot{background:var(--pale);align-self:flex-start;border-bottom-left-radius:4px}
+.user{background:#e8f5e9;align-self:flex-end;border-bottom-right-radius:4px}
+.small{font-size:12px;color:var(--muted);margin-top:4px}
+form{display:flex;gap:8px}input{min-width:0;flex:1;border:1px solid #d5dfeb;border-radius:11px;padding:12px}
+.send{border:0;border-radius:11px;padding:0 16px;background:var(--blue);color:white;font-weight:600}
+.note{font-size:12px;line-height:1.5;color:var(--muted)}
+.quick{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}.quick button{font-size:12px}
+footer{text-align:center;color:var(--muted);font-size:11px;padding:12px}
+</style>
+</head>
+<body>
+<header><div class="wrap"><h1>🎙️ CivicSaathi Voice</h1><p>Government services explained in simple Telugu and English</p></div></header>
+<main>
+<section class="panel">
+ <div class="toprow">
+  <div><strong>Talk to CivicSaathi</strong><div class="status" id="status">Ready to help</div></div>
+  <select id="language" aria-label="Choose language"><option value="te-IN">తెలుగు</option><option value="en-IN">English</option></select>
+ </div>
+ <div class="micarea">
+  <button class="mic" id="mic" aria-label="Start voice input">🎤</button>
+  <div class="miclabel" id="miclabel">మాట్లాడటానికి మైక్ నొక్కండి</div>
+  <div class="hint" id="hint">ఉదాహరణ: నాకు Income Certificate కావాలి</div>
+  <div class="actions"><button class="secondary" id="repeat">🔊 Repeat last answer</button><button class="secondary" id="clear">Clear conversation</button></div>
+ </div>
+</section>
+<section class="panel">
+ <strong>Conversation</strong>
+ <div class="chat" id="chat" aria-live="polite" style="margin-top:12px"></div>
+ <form id="form"><input id="typed" placeholder="Type here if you cannot use the microphone..." autocomplete="off"><button class="send">Send</button></form>
+ <div class="quick">
+  <button class="secondary" data-say="నాకు Income Certificate కావాలి">Income Certificate</button>
+  <button class="secondary" data-say="What documents do I need?">Required documents</button>
+  <button class="secondary" data-say="Where can I apply?">Where to apply?</button>
+ </div>
+</section>
+<section class="panel">
+ <strong>Important note</strong>
+ <p class="note">This is an early demonstration prototype. It provides general guidance only, not an official government service. Document lists, fees, eligibility and processing times can change by state and authority. Confirm details with the relevant official portal or MeeSeva centre. Do not enter Aadhaar numbers, passwords, OTPs or other sensitive personal information.</p>
+</section>
+<footer>CivicSaathi Voice · Prototype v0.1</footer>
+</main>
+<script>
+const $=id=>document.getElementById(id);
+let lastAnswer="", recognition=null, listening=false;
+const answers={
+ welcome:{te:"నమస్కారం! CivicSaathi కి స్వాగతం. మీకు ఏ ప్రభుత్వ సేవ గురించి సహాయం కావాలి?",en:"Hello! Welcome to CivicSaathi. Which government service would you like help with?"},
+ intro:{te:"సరే! మీకు Income Certificate గురించి సహాయం కావాలి. ముందుగా అవసరమైన పత్రాలు చెబుతాను.",en:"Sure. I can guide you about an Income Certificate. First, let me explain the commonly requested documents."},
+ docs:{te:"సాధారణంగా ఆధార్ కార్డు, చిరునామా రుజువు, ఆదాయానికి సంబంధించిన ఆధారం అవసరం కావచ్చు. కొన్ని సందర్భాల్లో ఫోటో కూడా అడగవచ్చు. ఖచ్చితమైన జాబితా మీ రాష్ట్రం మరియు అధికారిని బట్టి మారుతుంది. మీకు అప్లై చేసే విధానం చెప్పనా?",en:"Commonly requested documents may include Aadhaar, address proof and income-related proof. A photograph may also be requested. The exact list varies by state and issuing authority. Would you like the application steps?"},
+ steps:{te:"దరఖాస్తు విధానం ఇలా ఉంటుంది. ఒకటి: అధికారిక ప్రభుత్వ సేవా పోర్టల్ లేదా మీ సేవ కేంద్రాన్ని సంప్రదించండి. రెండు: Income Certificate సేవను ఎంచుకోండి. మూడు: వివరాలు నింపండి. నాలుగు: అవసరమైన పత్రాలు సమర్పించండి. ఐదు: వర్తించే ఫీజు ఉంటే చెల్లించండి. ఆరు: రసీదు లేదా acknowledgement number భద్రపరచండి. తర్వాత దరఖాస్తు స్థితిని అధికారిక మార్గంలో తెలుసుకోండి. ఏ స్టెప్ మళ్లీ వివరించాలి?",en:"The general process is: 1. Visit the relevant official government service portal or a MeeSeva centre. 2. Choose Income Certificate. 3. Fill in the requested details. 4. Submit the required documents. 5. Pay the applicable fee, if any. 6. Save your acknowledgement number and use the official tracking method. Which step would you like me to explain again?"},
+ where:{te:"మీ ప్రాంతానికి వర్తించే అధికారిక ప్రభుత్వ సేవా పోర్టల్ లేదా సమీపంలోని మీ సేవ కేంద్రంలో దరఖాస్తు చేయవచ్చు. మీ జిల్లా మరియు రాష్ట్రానికి సరైన వివరాలు అధికారిక వనరులో నిర్ధారించండి.",en:"You can usually apply through the relevant state government service portal or a nearby MeeSeva centre. Please confirm the correct service and location for your district through an official source."},
+ cost:{te:"ఫీజు రాష్ట్రం, సేవా కేంద్రం మరియు ప్రస్తుత నిబంధనలపై ఆధారపడి మారవచ్చు. ఖచ్చితమైన మొత్తాన్ని అధికారిక పోర్టల్ లేదా మీ సేవ కేంద్రంలో నిర్ధారించండి.",en:"Fees can vary by state, service centre and current rules. Please confirm the exact amount through the official portal or MeeSeva centre."},
+ time:{te:"ప్రాసెసింగ్ సమయం ప్రాంతం మరియు అధికారిని బట్టి మారుతుంది. ఖచ్చితమైన గడువును దరఖాస్తు సమయంలో అధికారికంగా నిర్ధారించండి.",en:"Processing time varies by location and issuing authority. Please confirm the current timeline when you apply."},
+ fallback:{te:"క్షమించండి, మీ ప్రశ్న పూర్తిగా అర్థం కాలేదు. కొంచెం నెమ్మదిగా మళ్లీ చెప్పగలరా? మీరు Income Certificate పత్రాలు లేదా దరఖాస్తు విధానం గురించి అడగవచ్చు.",en:"Sorry, I did not understand that clearly. Could you say it again slowly? You can ask about Income Certificate documents or the application process."}
+};
+function lang(){return $("language").value.startsWith("te")?"te":"en"}
+function add(text,who){const d=document.createElement("div");d.className="msg "+who;d.textContent=text;$("chat").appendChild(d);$("chat").scrollTop=$("chat").scrollHeight}
+function speak(text){lastAnswer=text;if(!("speechSynthesis" in window))return;window.speechSynthesis.cancel();const u=new SpeechSynthesisUtterance(text);u.lang=$("language").value;u.rate=.92;window.speechSynthesis.speak(u)}
+function reply(key){const text=answers[key][lang()];add(text,"bot");speak(text)}
+function handle(raw){const q=raw.trim();if(!q)return;add(q,"user");const s=q.toLowerCase();let key="fallback";
+if(/income|certificate|సర్టిఫికెట్|ఆదాయ/.test(s)){if(/document|పత్ర|ఏమేమి|కావాలి/.test(s)&&!/apply|ఎలా|విధానం/.test(s))key="docs";else key="intro"}
+else if(/document|పత్ర|ఆధార్|proof/.test(s))key="docs";
+else if(/where|ఎక్కడ|apply|అప్లై|విధానం|steps|స్టెప్/.test(s))key="steps";
+else if(/fee|cost|ఖర్చు|ఫీజు|రూపాయ/.test(s))key="cost";
+else if(/how long|days|ఎన్ని రోజులు|సమయం/.test(s))key="time";
+reply(key)}
+$("form").addEventListener("submit",e=>{e.preventDefault();handle($("typed").value);$("typed").value=""});
+document.querySelectorAll("[data-say]").forEach(b=>b.addEventListener("click",()=>handle(b.dataset.say)));
+$("repeat").onclick=()=>{if(lastAnswer)speak(lastAnswer);else reply("welcome")};
+$("clear").onclick=()=>{$("chat").innerHTML="";reply("welcome")};
+$("language").onchange=()=>{const te=lang()==="te";$("miclabel").textContent=te?"మాట్లాడటానికి మైక్ నొక్కండి":"Tap the microphone to speak";$("hint").textContent=te?"ఉదాహరణ: నాకు Income Certificate కావాలి":"Example: I need an Income Certificate";};
+function setStatus(t){$("status").textContent=t}
+const SpeechRecognition=window.SpeechRecognition||window.webkitSpeechRecognition;
+if(SpeechRecognition){recognition=new SpeechRecognition();recognition.continuous=false;recognition.interimResults=false;recognition.onstart=()=>{listening=true;$("mic").classList.add("listening");setStatus(lang()==="te"?"వింటున్నాను...":"Listening...")};recognition.onresult=e=>{const heard=e.results[0][0].transcript;setStatus((lang()==="te"?"విన్నది: ":"Heard: ")+heard);handle(heard)};recognition.onerror=e=>{setStatus(e.error==="not-allowed"?"Microphone permission denied. Allow microphone access in browser settings.":e.error==="no-speech"?"No speech detected. Please try again.":"Could not hear clearly. Try again in a quieter place.");};recognition.onend=()=>{listening=false;$("mic").classList.remove("listening");if($("status").textContent.includes("Listening"))setStatus("Ready to help")};}
+else{$("mic").disabled=true;setStatus("Voice recognition is not supported in this browser. Use text input or try Chrome on Android.");}
+$("mic").onclick=()=>{if(!recognition)return;if(listening){recognition.stop();return;}try{recognition.lang=$("language").value;recognition.start()}catch(e){setStatus("Microphone is busy. Please wait and try again.")}};
+reply("welcome");
+</script>
+</body>
+</html>
